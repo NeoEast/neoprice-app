@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>NeoEast • Conversor de Preços</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#f4f6f8;
+  --primary:#513863;
+  --primary-soft:#7b5a8e;
+  --success:#2ecc71;
+  --danger:#e74c3c;
+  --warning:#ff9800;
+  --text:#2c2c2c;
+  --muted:#7a7a7a;
+}
+
+*{box-sizing:border-box;font-family:"Roboto",sans-serif;}
+
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(135deg,#eef1f5,#ffffff);
+}
+
+.container{
+  width:420px;
+  background:#fff;
+  padding:32px;
+  border-radius:22px;
+  box-shadow:0 25px 60px rgba(0,0,0,.15);
+}
+
+.header{
+  text-align:center;
+  margin-bottom:30px;
+}
+
+.header h1{
+  margin:0;
+  color:var(--primary);
+  font-size:26px;
+}
+
+.header p{
+  margin:6px 0 0;
+  font-size:14px;
+  color:var(--muted);
+}
+
+.section{
+  margin-bottom:24px;
+}
+
+.section label{
+  display:block;
+  font-size:14px;
+  color:#555;
+  margin-bottom:6px;
+}
+
+input{
+  width:100%;
+  padding:14px;
+  border-radius:14px;
+  border:2px solid var(--primary);
+  font-size:16px;
+  transition:.3s;
+}
+
+input:focus{
+  outline:none;
+  box-shadow:0 0 0 5px rgba(81,56,99,.15);
+}
+
+.margens{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  margin-top:10px;
+}
+
+.margens button{
+  width:70px;
+  background:var(--primary);
+}
+
+.margens button.active{
+  background:var(--primary-soft);
+  transform:scale(1.08);
+}
+
+button{
+  padding:14px;
+  border:none;
+  border-radius:14px;
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+  box-shadow:0 6px 15px rgba(0,0,0,.25);
+  transition:.25s;
+}
+
+button:hover{transform:translateY(-2px);}
+button:active{transform:scale(.96);}
+
+.btn-primary{background:var(--primary); width:100%;}
+.btn-warning{background:var(--warning); width:100%; display:none;}
+.btn-danger{background:var(--danger);}
+.btn-success{background:var(--success);}
+
+.actions-secondary{
+  display:flex;
+  gap:10px;
+  margin-top:10px;
+}
+
+.actions-secondary button{
+  flex:1;
+}
+
+.resultado{
+  border:2px solid var(--primary);
+  border-radius:16px;
+  padding:20px;
+  background:#fafafa;
+}
+
+.resultado h3{
+  margin:0 0 12px;
+  font-size:15px;
+  color:var(--primary);
+}
+
+.valor-final{
+  margin-top:12px;
+  font-size:26px;
+  font-weight:700;
+  color:var(--primary);
+}
+
+#notificacao{
+  position:fixed;
+  top:20px;
+  left:50%;
+  transform:translateX(-50%);
+  background:var(--primary);
+  color:#fff;
+  padding:12px 22px;
+  border-radius:14px;
+  opacity:0;
+  pointer-events:none;
+  transition:.4s;
+}
+
+#notificacao.show{opacity:1;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h1>NeoPrice</h1>
+    <p>Sistema interno de conversão de preços</p>
+  </div>
+
+  <div class="section">
+    <label>Valor do produto (R$)</label>
+    <input type="number" id="valor" placeholder="Ex: 500">
+  </div>
+
+  <div class="section">
+    <label>Margem de lucro</label>
+    <div class="margens">
+      <button class="active" onclick="selecionarMargem(50,this)">50%</button>
+      <button onclick="selecionarMargem(55,this)">55%</button>
+      <button onclick="selecionarMargem(57,this)">57%</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <button class="btn-primary" onclick="calcular()">Calcular valor final</button>
+  </div>
+
+  <div class="section">
+    <button id="desconto" class="btn-warning" onclick="aplicarDesconto()">Aplicar -7% (PIX)</button>
+  </div>
+
+  <div class="section resultado" id="resultado">
+    <h3>Resultado do cálculo</h3>
+    <p>Aguardando cálculo…</p>
+  </div>
+
+  <div class="actions-secondary">
+    <button class="btn-danger" onclick="copiarValorFinal()">Copiar valor</button>
+    <button class="btn-success" onclick="novoCalculo()">Novo cálculo</button>
+  </div>
+
+</div>
+
+<div id="notificacao"></div>
+
+<script>
+let margem=50, valorFinal=0, descontoAplicado=false;
+
+function selecionarMargem(v,el){
+  margem=v;
+  document.querySelectorAll(".margens button").forEach(b=>b.classList.remove("active"));
+  el.classList.add("active");
+}
+
+function notify(msg){
+  const n=document.getElementById("notificacao");
+  n.innerText=msg;
+  n.classList.add("show");
+  setTimeout(()=>n.classList.remove("show"),2000);
+}
+
+function animarValor(valor){
+  const el=document.getElementById("valorFinal");
+  let atual=0, passos=40, inc=valor/passos, i=0;
+  const t=setInterval(()=>{
+    atual+=inc;
+    el.innerText="R$ "+atual.toFixed(2);
+    if(++i>=passos){ el.innerText="R$ "+valor.toFixed(2); clearInterval(t);}
+  },15);
+}
+
+function calcular(){
+  const v=parseFloat(document.getElementById("valor").value);
+  if(!v||v<=0) return notify("Informe um valor válido");
+
+  descontoAplicado=false;
+  document.getElementById("desconto").style.display="block";
+
+  const soma=v<500?v+170+v:v+170;
+  valorFinal=soma+(soma*(margem/100));
+
+  document.getElementById("resultado").innerHTML=`
+    <h3>Resultado do cálculo</h3>
+    Valor base: R$ ${v.toFixed(2)}<br>
+    Soma: R$ ${soma.toFixed(2)}<br>
+    Margem: ${margem}%<br>
+    <div class="valor-final" id="valorFinal">R$ 0.00</div>
+  `;
+  animarValor(valorFinal);
+  notify("Cálculo realizado");
+}
+
+function aplicarDesconto(){
+  if(descontoAplicado) return;
+  valorFinal*=0.93;
+  descontoAplicado=true;
+  document.getElementById("resultado").innerHTML+=`<p style="color:var(--danger);font-weight:600">-7% desconto PIX aplicado</p>`;
+  animarValor(valorFinal);
+  notify("Desconto aplicado");
+}
+
+function copiarValorFinal(){
+  navigator.clipboard.writeText("R$ "+valorFinal.toFixed(2));
+  notify("Valor copiado");
+}
+
+function novoCalculo(){
+  document.getElementById("valor").value="";
+  document.getElementById("resultado").innerHTML="<h3>Resultado do cálculo</h3><p>Aguardando cálculo…</p>";
+  document.getElementById("desconto").style.display="none";
+  valorFinal=0;
+  descontoAplicado=false;
+  notify("Pronto para novo cálculo");
+}
+</script>
+
+</body>
+</html>
